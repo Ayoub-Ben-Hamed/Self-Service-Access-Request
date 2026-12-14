@@ -41,4 +41,7 @@ CLAUDE.md
 docs/
 
 # Claude Code local settings
-.claude/settings.local.json
+.claude/
+
+# TypeScript incremental build info
+*.tsbuildinfo

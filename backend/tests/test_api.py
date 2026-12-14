@@ -259,6 +259,24 @@ async def test_s16_only_requester_and_approvers_see_a_request(
         assert_error(await client.get(path, headers=as_user(carol)), 404, "request_not_found")
 
 
+async def test_inbox_filter_by_approver(client, alice, bob, carol, dave, expense_app):
+    await create(client, alice, expense_app)  # assigned to bob (APPROVER_EMAIL)
+    own = (await create(client, bob, expense_app)).json()  # goes to dave (no self-review)
+    inbox = await client.get(
+        f"/api/v1/requests?approver_id={dave.id}&status=pending", headers=as_user(dave)
+    )
+    assert [r["id"] for r in inbox.json()] == [own["id"]]
+
+
+async def test_audit_events_name_the_actor(client, alice, bob, expense_app):
+    request_id = (await create(client, alice, expense_app)).json()["id"]
+    await decide(client, bob, request_id, "deny", "No")
+    events = (
+        await client.get(f"/api/v1/requests/{request_id}/audit", headers=as_user(alice))
+    ).json()
+    assert [e["actor"]["display_name"] for e in events] == ["Alice", "Bob"]
+
+
 async def test_list_is_scoped_and_filterable(client, alice, bob, carol, expense_app, finance_group):
     a1 = (await create(client, alice, expense_app)).json()["id"]
     await create(client, alice, finance_group)

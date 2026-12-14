@@ -75,6 +75,7 @@ class AccessRequestFilters(BaseModel):
     status: RequestStatus | None = None
     requester_id: int | None = None
     resource_id: int | None = None
+    approver_id: int | None = None  # the approver's inbox: requests assigned to them
 
 
 class AccessRequestRead(ReadModel):
@@ -101,6 +102,7 @@ class AuditEventRead(ReadModel):
     id: int
     request_id: int
     actor_id: int | None
+    actor: UserSummary | None = Field(description="Who acted; null for system actions")
     event_type: str
     detail: dict[str, Any]
     created_at: datetime

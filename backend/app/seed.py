@@ -21,8 +21,11 @@ DEMO_USERS = [
     {"okta_id": "00u-demo-alice", "email": "alice@example.com", "display_name": "Alice Martin"},
     {"okta_id": "00u-demo-bob", "email": "bob@example.com", "display_name": "Bob Approver"},
     {"okta_id": "00u-demo-carol", "email": "carol@example.com", "display_name": "Carol Diaz"},
+    {"okta_id": "00u-demo-dave", "email": "dave@example.com", "display_name": "Dave Backup"},
 ]
 DEFAULT_APPROVER_EMAIL = "bob@example.com"
+# Always an approver, so an approver's own request can be routed to someone else (S7).
+BACKUP_APPROVER_EMAIL = "dave@example.com"
 
 DEMO_RESOURCES = [
     {
@@ -67,7 +70,7 @@ async def seed(session: AsyncSession, approver_email: str | None = None) -> None
             session.add(user)
         else:
             user.email, user.display_name = data["email"], data["display_name"]
-        user.is_approver = data["email"] == approver_email
+        user.is_approver = data["email"] in (approver_email, BACKUP_APPROVER_EMAIL)
 
     for data in DEMO_RESOURCES:
         resource = await session.scalar(select(Resource).where(Resource.okta_id == data["okta_id"]))

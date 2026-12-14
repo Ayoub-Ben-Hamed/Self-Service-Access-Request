@@ -128,6 +128,8 @@ async def list_requests(
         query = query.where(AccessRequest.requester_id == filters.requester_id)
     if filters.resource_id is not None:
         query = query.where(AccessRequest.resource_id == filters.resource_id)
+    if filters.approver_id is not None:
+        query = query.where(AccessRequest.approver_id == filters.approver_id)
     query = query.order_by(AccessRequest.requested_at.desc(), AccessRequest.id.desc())
     return (await session.scalars(query)).all()
 
@@ -136,7 +138,12 @@ async def list_audit_events(
     session: AsyncSession, viewer: User, request_id: int
 ) -> Sequence[AuditEvent]:
     await get_visible_request(session, viewer, request_id)
-    query = select(AuditEvent).where(AuditEvent.request_id == request_id).order_by(AuditEvent.id)
+    query = (
+        select(AuditEvent)
+        .where(AuditEvent.request_id == request_id)
+        .options(selectinload(AuditEvent.actor))
+        .order_by(AuditEvent.id)
+    )
     return (await session.scalars(query)).all()
 
 
