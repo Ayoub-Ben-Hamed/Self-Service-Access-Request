@@ -3,6 +3,7 @@
 #   .venv\Scripts\python -m pip install -e ".[dev]"
 #   .venv\Scripts\alembic upgrade head      # create or update the SQLite schema
 #   .venv\Scripts\python -m app.seed         # demo users and resources
+#   .venv\Scripts\uvicorn app.main:app --reload   # API on :8000, docs at /docs
 #   .venv\Scripts\python -m pytest           # tests (no network, no Okta)
 #   .venv\Scripts\ruff check . ; .venv\Scripts\ruff format --check .
 
@@ -15,8 +16,11 @@ name = "access-workflow-backend"
 version = "0.1.0"
 description = "Self-service access request and approval workflow on top of Okta"
 requires-python = ">=3.11"
-# Direct dependencies are pinned exactly. Later modules add fastapi, httpx, respx.
+# Direct dependencies are pinned exactly. Module 3 adds respx.
 dependencies = [
+    "fastapi==0.168.1",
+    "uvicorn[standard]==0.57.0",
+    "httpx==0.29.0",
     "sqlalchemy[asyncio]==2.1.10",
     "aiosqlite==0.22.1",
     "alembic==1.20.1",

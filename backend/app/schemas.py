@@ -106,9 +106,22 @@ class AuditEventRead(ReadModel):
     created_at: datetime
 
 
-class ErrorBody(BaseModel):
-    code: str
+class HealthRead(BaseModel):
+    status: Literal["ok"]
+    database: Literal["ok"]
+
+
+class ErrorDetail(BaseModel):
+    field: str
     message: str
+
+
+class ErrorBody(BaseModel):
+    code: str = Field(description="Machine-readable, snake_case, stable")
+    message: str = Field(description="Human-readable explanation")
+    details: list[ErrorDetail] | None = Field(
+        default=None, description="Per-field problems, only for validation_error"
+    )
 
 
 class ErrorResponse(BaseModel):

@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     okta_test_app_id: str | None = None
     okta_test_group_id: str | None = None
 
+    @property
+    def demo_identity_enabled(self) -> bool:
+        """The X-Demo-User-Id header is trusted only outside production (D-009)."""
+        return self.app_env in ("dev", "test")
+
     def require_okta(self) -> None:
         """Fail with a clear message if the Okta connection variables are missing."""
         missing = [
