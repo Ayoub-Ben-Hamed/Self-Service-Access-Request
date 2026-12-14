@@ -262,6 +262,7 @@ async def test_s1_provision_writes_when_access_missing(gateway, okta):
         (404, "E0000007", "not found"),
         (400, "E0000001", "invalid"),
         (401, "E0000011", "API token"),
+        (405, "E0000076", "masters user profiles"),
     ],
 )
 async def test_s4_okta_errors_become_failed_results(gateway, okta, sleeper, status, code, expected):

@@ -32,6 +32,12 @@ async def check_resource(gateway: OktaGateway, type: ResourceType, okta_id: str)
             return CheckResult(False, f"No Okta app with id {okta_id}")
         if app.status != "ACTIVE":
             return CheckResult(False, f"Okta app is {app.status}, not ACTIVE", app.label)
+        if "PROFILE_MASTERING" in app.features:
+            # A source of identities (for example an HR system) cannot be a provisioning
+            # target: Okta refuses API assignments with E0000076.
+            return CheckResult(
+                False, "App is a profile master (import source); it cannot be assigned", app.label
+            )
         return CheckResult(True, "Active Okta app", app.label)
 
     group = await gateway.get_group(okta_id)

@@ -49,9 +49,14 @@ class Failure(Enum):
 
 
 class FakeOktaGateway:
-    def __init__(self, *, max_attempts: int = 3, rate_limit_wait: float = 1.0) -> None:
+    def __init__(
+        self, *, max_attempts: int = 3, rate_limit_wait: float = 1.0, permissive: bool = False
+    ) -> None:
+        """`permissive=True` treats every unknown id as an existing active object. Used
+        for the simulated mode when no Okta org is configured (D-043)."""
         self.max_attempts = max_attempts
         self.rate_limit_wait = rate_limit_wait
+        self.permissive = permissive
         self.users: dict[str, OktaUser] = {}
         self.apps: dict[str, OktaApp] = {}
         self.groups: dict[str, OktaGroup] = {}
@@ -67,8 +72,10 @@ class FakeOktaGateway:
         self.users[user_id] = user
         return user
 
-    def add_app(self, app_id: str, label: str = "App", status: str = "ACTIVE") -> OktaApp:
-        self.apps[app_id] = OktaApp(app_id, label, status)
+    def add_app(
+        self, app_id: str, label: str = "App", status: str = "ACTIVE", features: tuple = ()
+    ) -> OktaApp:
+        self.apps[app_id] = OktaApp(app_id, label, status, tuple(features))
         return self.apps[app_id]
 
     def add_group(self, group_id: str, name: str = "Group", type: str = "OKTA_GROUP") -> OktaGroup:
@@ -187,14 +194,29 @@ class FakeOktaGateway:
             return (resource.okta_id, user_id) in self.app_assignments
         return (resource.okta_id, user_id) in self.group_members
 
+    def _ensure(self, user_id: str, app_id: str | None = None, group_id: str | None = None) -> None:
+        if not self.permissive:
+            return
+        if user_id not in self.users:
+            self.add_user(user_id, f"{user_id}@simulated.invalid")
+        if app_id and app_id not in self.apps:
+            self.add_app(app_id, "Simulated app")
+        if group_id and group_id not in self.groups:
+            self.add_group(group_id, "Simulated group")
+
     async def assign_user_to_app(self, user_id: str, app_id: str) -> ProvisionResult:
         failed, history = self._write("assign_user_to_app", user_id, app_id)
         if failed:
             return failed
+        self._ensure(user_id, app_id=app_id)
         if app_id not in self.apps or user_id not in self.users:
             return failure_result(404, "E0000007", "Not found", failed_attempts=history)
         if self.users[user_id].status != "ACTIVE":
             return failure_result(403, "E0000117", "Inactive user", failed_attempts=history)
+        if "PROFILE_MASTERING" in self.apps[app_id].features:
+            return failure_result(
+                405, "E0000076", "Cannot modify the app user", failed_attempts=history
+            )
         already = (app_id, user_id) in self.app_assignments
         self.app_assignments.add((app_id, user_id))
         return self._ok(already, history)
@@ -203,6 +225,7 @@ class FakeOktaGateway:
         failed, history = self._write("add_user_to_group", user_id, group_id)
         if failed:
             return failed
+        self._ensure(user_id, group_id=group_id)
         if group_id not in self.groups or user_id not in self.users:
             return failure_result(404, "E0000007", "Not found", failed_attempts=history)
         if self.groups[group_id].type != "OKTA_GROUP":

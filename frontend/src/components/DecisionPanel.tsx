@@ -34,7 +34,7 @@ export function DecisionPanel({
       await api.decide(request.id, { decision, ...(trimmed ? { note: trimmed } : {}) });
       onDecided(
         decision === "approve"
-          ? "Approved. Access is now being granted in Okta."
+          ? "Approved. Provisioning in Okta has started; the status below shows the outcome."
           : "Denied. The requester can see your note.",
       );
     } catch (err) {

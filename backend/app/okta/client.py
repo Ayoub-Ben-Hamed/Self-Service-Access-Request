@@ -248,7 +248,12 @@ class HttpxOktaGateway:
         data = await self._get_json(f"/apps/{quote(app_id, safe='')}", "Get app")
         if not data:
             return None
-        return OktaApp(id=data["id"], label=data.get("label", ""), status=data.get("status", ""))
+        return OktaApp(
+            id=data["id"],
+            label=data.get("label", ""),
+            status=data.get("status", ""),
+            features=tuple(data.get("features") or ()),
+        )
 
     async def get_group(self, group_id: str) -> OktaGroup | None:
         data = await self._get_json(f"/groups/{quote(group_id, safe='')}", "Get group")

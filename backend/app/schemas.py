@@ -111,6 +111,9 @@ class AuditEventRead(ReadModel):
 class HealthRead(BaseModel):
     status: Literal["ok"]
     database: Literal["ok"]
+    okta: Literal["real", "simulated", "injected"] = Field(
+        description="real: Okta API; simulated: in-memory, nothing reaches Okta"
+    )
 
 
 class ErrorDetail(BaseModel):

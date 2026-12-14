@@ -23,6 +23,7 @@ from app.models import (
     User,
     utcnow,
 )
+from app.notifications import Notifier, build_notification, notify_safely
 from app.provisioning import ProvisioningDispatcher
 from app.schemas import AccessRequestCreate, AccessRequestFilters, DecisionCreate
 from app.services.approvers import assign_approver
@@ -227,11 +228,12 @@ async def decide(
     request_id: int,
     decision: DecisionCreate,
     dispatcher: ProvisioningDispatcher,
+    notifier: Notifier,
 ) -> AccessRequest:
     request = await _load_for_approver_action(session, actor, request_id)
     now = utcnow()
     if decision.decision == "deny":
-        return await apply_transition(
+        denied = await apply_transition(
             session,
             request,
             Action.DENY,
@@ -239,6 +241,8 @@ async def decide(
             values={"decided_at": now, "decision_note": decision.note},
             detail={"note": decision.note},
         )
+        await notify_safely(notifier, build_notification("denied", denied))
+        return denied
 
     request = await apply_transition(
         session,

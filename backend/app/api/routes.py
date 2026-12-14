@@ -3,10 +3,10 @@ shapes the response. No business decisions here."""
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy import select, text
 
-from app.api.deps import CurrentUser, DispatcherDep, SessionDep, SettingsDep
+from app.api.deps import CurrentUser, DispatcherDep, NotifierDep, SessionDep, SettingsDep
 from app.models import Resource, User
 from app.schemas import (
     AccessRequestCreate,
@@ -32,9 +32,9 @@ router = APIRouter(prefix="/api/v1")
 
 
 @router.get("/health", response_model=HealthRead, tags=["system"])
-async def health(session: SessionDep) -> HealthRead:
+async def health(session: SessionDep, request: Request) -> HealthRead:
     await session.execute(text("SELECT 1"))
-    return HealthRead(status="ok", database="ok")
+    return HealthRead(status="ok", database="ok", okta=request.app.state.okta_mode)
 
 
 # --- Users and resources ---------------------------------------------------------------
@@ -119,9 +119,10 @@ async def decide(
     user: CurrentUser,
     session: SessionDep,
     dispatcher: DispatcherDep,
+    notifier: NotifierDep,
     response: Response,
 ) -> Any:
-    request = await svc.decide(session, user, request_id, body, dispatcher)
+    request = await svc.decide(session, user, request_id, body, dispatcher, notifier)
     if body.decision == "approve":
         response.status_code = status.HTTP_202_ACCEPTED
     return request

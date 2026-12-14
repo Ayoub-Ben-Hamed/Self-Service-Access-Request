@@ -46,7 +46,16 @@ export function describeEvent(event: AuditEvent): { title: string; body: string 
     case "provisioning.failed":
       return { title: "Okta: provisioning failed", body: text(d.reason) ?? text(d.detail) };
     case "provisioning.attempt_failed":
-      return { title: "Okta: attempt failed, retrying", body: text(d.okta_error_code) };
+      return {
+        title: `Okta: attempt ${d.attempt ?? ""} failed, retrying`.replace("  ", " "),
+        body: [
+          d.http_status ? `HTTP ${d.http_status}` : "no response",
+          text(d.okta_error_code),
+          typeof d.wait_seconds === "number" ? `waited ${d.wait_seconds}s` : null,
+        ]
+          .filter(Boolean)
+          .join(", "),
+      };
     case "provisioning.recovered":
       return { title: "Picked up again after a restart", body: null };
     default:

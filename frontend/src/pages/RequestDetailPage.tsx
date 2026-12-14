@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 
 import { api, ApiError } from "../api/client";
@@ -18,6 +18,16 @@ export function RequestDetailPage() {
     (location.state as { flash?: string } | null)?.flash ?? null,
   );
   const state = useAsync(() => Promise.all([api.getRequest(id), api.audit(id)]), [id, me.id]);
+  const [followUp, setFollowUp] = useState(0);
+  const { reload } = state;
+
+  // After approve or retry, look once more a moment later: provisioning usually finishes
+  // within a second or two. This is a single follow-up, not polling; Refresh does the rest.
+  useEffect(() => {
+    if (!followUp) return;
+    const timer = window.setTimeout(reload, 2000);
+    return () => window.clearTimeout(timer);
+  }, [followUp, reload]);
 
   if (state.loading && !state.data) return <Loading what="the request" />;
   if (state.error) {
@@ -93,6 +103,7 @@ export function RequestDetailPage() {
             onChanged={(message) => {
               setFlash(message);
               state.reload();
+              setFollowUp((n) => n + 1);
             }}
             onStale={state.reload}
           />

@@ -44,7 +44,7 @@ def assert_error(response, status, code):
 
 async def test_health(client):
     response = await client.get("/api/v1/health")
-    assert response.json() == {"status": "ok", "database": "ok"}
+    assert response.json() == {"status": "ok", "database": "ok", "okta": "injected"}
 
 
 async def test_missing_identity_header(client, alice):

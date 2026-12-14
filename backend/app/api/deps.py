@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings
 from app.errors import AppError
 from app.models import User
+from app.notifications import Notifier
 from app.provisioning import ProvisioningDispatcher
 
 DEMO_USER_HEADER = "X-Demo-User-Id"
@@ -32,7 +33,12 @@ def get_dispatcher(request: Request) -> ProvisioningDispatcher:
     return request.app.state.dispatcher
 
 
+def get_notifier(request: Request) -> Notifier:
+    return request.app.state.notifier
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings)]
+NotifierDep = Annotated[Notifier, Depends(get_notifier)]
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 DispatcherDep = Annotated[ProvisioningDispatcher, Depends(get_dispatcher)]
 

@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     okta_max_attempts: int = 3
     okta_max_backoff_seconds: float = 30.0
 
+    # Where notifications are written (one JSON line each). Real email is out of scope.
+    outbox_path: Path = BACKEND_DIR / "outbox.jsonl"
+
     okta_test_user_id: str | None = None
     okta_test_app_id: str | None = None
     okta_test_group_id: str | None = None

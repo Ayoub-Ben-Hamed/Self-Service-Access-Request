@@ -19,6 +19,7 @@ class OktaApp:
     id: str
     label: str
     status: str  # ACTIVE, INACTIVE, DELETED
+    features: tuple[str, ...] = ()  # e.g. PROFILE_MASTERING, IMPORT_NEW_USERS
 
 
 @dataclass(frozen=True)

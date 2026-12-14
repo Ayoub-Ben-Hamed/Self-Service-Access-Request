@@ -101,8 +101,13 @@ def dispatcher() -> RecordingDispatcher:
 
 
 @pytest.fixture
-def settings() -> Settings:
-    return Settings(_env_file=None, app_env="test", approver_email="bob@example.com")
+def settings(tmp_path) -> Settings:
+    return Settings(
+        _env_file=None,
+        app_env="test",
+        approver_email="bob@example.com",
+        outbox_path=tmp_path / "outbox.jsonl",
+    )
 
 
 @pytest.fixture

@@ -121,3 +121,13 @@ async def test_check_resource(fake):
     for group_id in ("00g2", "00g3"):
         result = await check_resource(fake, ResourceType.GROUP, group_id)
         assert not result.ok and "cannot be changed" in result.reason
+
+
+async def test_profile_master_app_is_rejected(fake):
+    fake.add_app("0oaHR", "HR source", features=("PROFILE_MASTERING", "IMPORT_NEW_USERS"))
+    check = await check_resource(fake, ResourceType.APP, "0oaHR")
+    assert not check.ok and "profile master" in check.reason
+    result = await provision_access(fake, "00u1", ResourceRef(ResourceType.APP, "0oaHR"))
+    assert result.okta_error_code == "E0000076"
+    assert not result.retryable
+    assert "profile" in result.detail

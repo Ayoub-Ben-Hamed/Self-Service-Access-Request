@@ -45,3 +45,6 @@ docs/
 
 # TypeScript incremental build info
 *.tsbuildinfo
+
+# Notification outbox (demo)
+outbox.jsonl

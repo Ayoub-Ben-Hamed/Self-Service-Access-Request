@@ -68,11 +68,14 @@ async def test_provision_is_idempotent_and_cleaned_up(gateway, kind):
         second = await provision_access(gateway, user, ref)
         assert second.success and second.already_had_access
 
-        if kind is ResourceType.APP:  # the direct write path also treats a repeat as success
-            direct = await gateway.assign_user_to_app(user, resource_id)
-            assert direct.success, direct.detail
-        else:
-            direct = await gateway.add_user_to_group(user, resource_id)
+        # The direct write path also treats a repeat as success. Only exercised on access the
+        # test granted itself: a direct POST on a group-based app assignment would turn it
+        # into a direct (USER) assignment, changing state the test does not own (D-045).
+        if not had_access_before:
+            if kind is ResourceType.APP:
+                direct = await gateway.assign_user_to_app(user, resource_id)
+            else:
+                direct = await gateway.add_user_to_group(user, resource_id)
             assert direct.success, direct.detail
     finally:
         if not had_access_before:

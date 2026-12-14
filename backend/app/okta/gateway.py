@@ -25,6 +25,11 @@ KNOWN_ERRORS: dict[str, tuple[str, bool]] = {
     "E0000007": ("The user, app or group was not found in Okta", False),
     "E0000001": ("Okta rejected the request as invalid", False),
     "E0000047": ("Okta rate limit still exceeded after retries", True),
+    "E0000076": (
+        "The app masters user profiles (it is an import source), so Okta refuses API "
+        "assignments; use an app without profile mastering",
+        False,
+    ),
 }
 
 ALREADY_ASSIGNED = "E0000062"  # 409 "The specified user is already assigned to the application."

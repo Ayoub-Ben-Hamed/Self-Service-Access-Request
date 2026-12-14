@@ -81,7 +81,14 @@ function query(params: object): string {
   return entries.length ? `?${new URLSearchParams(entries.map(([k, v]) => [k, String(v)]))}` : "";
 }
 
+export interface Health {
+  status: "ok";
+  database: "ok";
+  okta: "real" | "simulated" | "injected";
+}
+
 export const api = {
+  health: () => request<Health>("GET", "/health"),
   users: () => request<User[]>("GET", "/users"),
   me: () => request<User>("GET", "/users/me"),
   resources: () => request<Resource[]>("GET", "/resources"),

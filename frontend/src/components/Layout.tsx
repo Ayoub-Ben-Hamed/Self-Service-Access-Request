@@ -1,10 +1,14 @@
 import { NavLink, Outlet } from "react-router-dom";
 
+import { api } from "../api/client";
 import { useMe } from "../auth/session";
+import { useAsync } from "../lib/useAsync";
 import { IdentitySwitcher } from "./IdentitySwitcher";
 
 export function Layout() {
   const me = useMe();
+  const health = useAsync(() => api.health(), []);
+  const okta = health.data?.okta;
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
@@ -36,6 +40,13 @@ export function Layout() {
       </main>
       <footer className="colophon">
         Every request, decision and Okta call is written to an append-only audit trail.
+        {okta && (
+          <span className={`okta-mode okta-mode--${okta}`}>
+            {okta === "real"
+              ? "Okta: connected to a real org"
+              : "Okta: simulated in memory, nothing is written to Okta"}
+          </span>
+        )}
       </footer>
     </div>
   );
