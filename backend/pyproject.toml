@@ -1,0 +1,57 @@
+# Setup (run from backend/, Windows paths shown; use .venv/bin on Linux/macOS):
+#   python -m venv .venv
+#   .venv\Scripts\python -m pip install -e ".[dev]"
+#   .venv\Scripts\alembic upgrade head      # create or update the SQLite schema
+#   .venv\Scripts\python -m app.seed         # demo users and resources
+#   .venv\Scripts\python -m pytest           # tests (no network, no Okta)
+#   .venv\Scripts\ruff check . ; .venv\Scripts\ruff format --check .
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "access-workflow-backend"
+version = "0.1.0"
+description = "Self-service access request and approval workflow on top of Okta"
+requires-python = ">=3.11"
+# Direct dependencies are pinned exactly. Later modules add fastapi, httpx, respx.
+dependencies = [
+    "sqlalchemy[asyncio]==2.1.10",
+    "aiosqlite==0.22.1",
+    "alembic==1.20.1",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "email-validator==2.4.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "ruff==0.17.7",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["live: calls the real Okta org; opt-in with -m live"]
+addopts = "-m 'not live'"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "ASYNC", "RUF"]
+
+[tool.ruff.lint.isort]
+known-third-party = ["alembic"]  # the local alembic/ folder is not our package
+
+[tool.ruff.lint.per-file-ignores]
+"alembic/versions/*.py" = ["E501"]
