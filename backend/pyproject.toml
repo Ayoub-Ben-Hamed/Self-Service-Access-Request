@@ -16,7 +16,7 @@ name = "access-workflow-backend"
 version = "0.1.0"
 description = "Self-service access request and approval workflow on top of Okta"
 requires-python = ">=3.11"
-# Direct dependencies are pinned exactly. Module 3 adds respx.
+# Direct dependencies are pinned exactly.
 dependencies = [
     "fastapi==0.168.1",
     "uvicorn[standard]==0.57.0",
@@ -34,6 +34,7 @@ dev = [
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
     "ruff==0.17.7",
+    "respx==0.23.1",
 ]
 
 [tool.setuptools.packages.find]
