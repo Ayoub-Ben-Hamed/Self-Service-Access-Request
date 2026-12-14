@@ -36,5 +36,9 @@ build/
 .DS_Store
 Thumbs.db
 
+# Explanation and instruction docs stay local (user decision, D-016)
+CLAUDE.md
+docs/
+
 # Claude Code local settings
 .claude/settings.local.json
