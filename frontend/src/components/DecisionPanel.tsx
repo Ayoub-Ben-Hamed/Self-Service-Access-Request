@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 
 import { api, ApiError } from "../api/client";
 import type { AccessRequest } from "../api/types";
+import { announceChange } from "../lib/events";
 import { Icon } from "./Icon";
 import { useToast } from "./Toast";
 import { ErrorNotice } from "./ui";
@@ -23,11 +24,13 @@ export function DecisionPanel({
   const [busy, setBusy] = useState<"approve" | "deny" | null>(null);
   const [noteError, setNoteError] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
+  const action = request.resource.type === "app" ? "assigns" : "adds";
+  const target = request.resource.type === "app" ? "to the app" : "to the group";
 
   async function decide(decision: "approve" | "deny") {
     const trimmed = note.trim();
     if (decision === "deny" && !trimmed) {
-      setNoteError("Add a note so the requester knows why.");
+      setNoteError(`A note is required to deny, so ${request.requester.display_name} knows why.`);
       document.getElementById(noteId)?.focus();
       return;
     }
@@ -39,8 +42,9 @@ export function DecisionPanel({
       toast(
         decision === "approve"
           ? { tone: "success", title: "Approved", body: "Okta provisioning has started." }
-          : { tone: "info", title: "Denied", body: "The requester can see your note." },
+          : { tone: "info", title: "Denied", body: "The requester can read your note." },
       );
+      announceChange();
       onDecided();
     } catch (err) {
       setError(err as ApiError);
@@ -50,11 +54,16 @@ export function DecisionPanel({
   }
 
   return (
-    <section className="card card--highlight" aria-labelledby="decision-title">
-      <div className="card__head">
+    <section className="panel panel--decision" aria-labelledby="decision-title">
+      <div className="panel__head">
         <h2 id="decision-title">Your decision</h2>
-        <span className="muted small">Assigned to you</span>
+        <span className="tag tag--warning">Assigned to you</span>
       </div>
+      <h3 className="label">Why {request.requester.display_name} needs it</h3>
+      <blockquote className="quote">{request.justification}</blockquote>
+      <p className="panel__lede panel__lede--after">
+        Approving {action} {request.requester.display_name} {target} in Okta right away.
+      </p>
       <div className="field">
         <label htmlFor={noteId} className="field__label">
           Note to {request.requester.display_name}
@@ -66,7 +75,10 @@ export function DecisionPanel({
           id={noteId}
           rows={3}
           value={note}
-          onChange={(e) => setNote(e.target.value)}
+          onChange={(e) => {
+            setNote(e.target.value);
+            if (e.target.value.trim()) setNoteError(null);
+          }}
           aria-describedby={hintId}
           aria-invalid={noteError ? true : undefined}
           maxLength={1000}
@@ -79,14 +91,14 @@ export function DecisionPanel({
       </div>
       {error && <ErrorNotice error={error} onRetry={error.code === "invalid_transition" ? onStale : undefined} />}
       {error?.code === "invalid_transition" && (
-        <p className="small muted">Someone changed this request in the meantime. Use Try again to reload it.</p>
+        <p className="small muted">Someone changed this request in the meantime. Try again reloads it.</p>
       )}
-      <div className="card__actions">
+      <div className="panel__actions">
         <button type="button" className="btn btn--danger" onClick={() => decide("deny")} disabled={busy !== null}>
-          {busy === "deny" ? <Icon name="spinner" size={16} className="spin" /> : <Icon name="x" size={16} />}
+          {busy === "deny" ? <Icon name="spinner" size={16} className="spin" /> : <Icon name="ban" size={16} />}
           Deny
         </button>
-        <button type="button" className="btn btn--success" onClick={() => decide("approve")} disabled={busy !== null}>
+        <button type="button" className="btn btn--approve" onClick={() => decide("approve")} disabled={busy !== null}>
           {busy === "approve" ? <Icon name="spinner" size={16} className="spin" /> : <Icon name="check" size={16} />}
           Approve
         </button>

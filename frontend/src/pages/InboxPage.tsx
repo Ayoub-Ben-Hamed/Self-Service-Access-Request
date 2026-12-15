@@ -1,23 +1,10 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 
-import { api, ApiError } from "../api/client";
-import type { AccessRequest } from "../api/types";
+import { api } from "../api/client";
 import { useMe } from "../auth/session";
-import { Icon } from "../components/Icon";
 import { RequestTable } from "../components/RequestList";
-import { useToast } from "../components/Toast";
-import {
-  Avatar,
-  EmptyState,
-  ErrorNotice,
-  LoadingBlock,
-  PageHeader,
-  RefreshButton,
-  ResourceIcon,
-  TypeLabel,
-} from "../components/ui";
-import { formatDate, timeAgo } from "../lib/format";
+import { ReviewItem } from "../components/ReviewItem";
+import { EmptyState, ErrorNotice, LoadingBlock, PageHeader, RefreshButton } from "../components/ui";
 import { useAsync } from "../lib/useAsync";
 
 type Tab = "waiting" | "decided";
@@ -29,8 +16,8 @@ export function InboxPage() {
 
   if (!me.is_approver) {
     return (
-      <EmptyState icon="inbox" title="Only approvers have an inbox">
-        Switch to an approver with the identity switcher.
+      <EmptyState icon="inbox" title="Only approvers have an approvals queue">
+        Switch to an approver with the identity switcher in the sidebar.
       </EmptyState>
     );
   }
@@ -39,37 +26,47 @@ export function InboxPage() {
   const waiting = all.filter((r) => r.status === "pending");
   const decided = all.filter((r) => r.status !== "pending");
 
+  // Arrow keys move between tabs, as the ARIA tabs pattern expects.
+  const onTabKey = (e: KeyboardEvent) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const next: Tab = tab === "waiting" ? "decided" : "waiting";
+    setTab(next);
+    document.getElementById(`tab-${next}`)?.focus();
+  };
+
   return (
     <>
       <PageHeader
         title="Approvals"
-        description="Requests assigned to you. You can approve directly; denying asks for a note, so it opens the request."
+        description="Requests assigned to you. Approve in one click; a denial needs a short note for the requester."
         actions={<RefreshButton onClick={assigned.reload} busy={assigned.loading} />}
       />
-      <div className="tabs" role="tablist" aria-label="Approvals">
-        <TabButton active={tab === "waiting"} onClick={() => setTab("waiting")} count={waiting.length}>
+      <div className="tabs" role="tablist" aria-label="Approvals" onKeyDown={onTabKey}>
+        <TabButton id="waiting" active={tab === "waiting"} onClick={() => setTab("waiting")} count={waiting.length}>
           Waiting for you
         </TabButton>
-        <TabButton active={tab === "decided"} onClick={() => setTab("decided")} count={decided.length}>
+        <TabButton id="decided" active={tab === "decided"} onClick={() => setTab("decided")} count={decided.length}>
           Decided
         </TabButton>
       </div>
 
-      <div role="tabpanel">
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="tabpanel">
         {assigned.loading && !assigned.data && <LoadingBlock what="your approvals" />}
         {assigned.error && <ErrorNotice error={assigned.error} onRetry={assigned.reload} />}
         {assigned.data && tab === "waiting" && waiting.length === 0 && (
-          <EmptyState icon="check" title="You're all caught up">
-            New requests assigned to you will show up here.
+          <EmptyState icon="check" title="Nothing is waiting for you">
+            New requests assigned to you appear here. Decided ones move to the Decided tab.
           </EmptyState>
         )}
         {assigned.data && tab === "decided" && decided.length === 0 && (
-          <EmptyState icon="history" title="No decisions yet" />
+          <EmptyState icon="history" title="No decisions yet">
+            Requests you approve or deny are listed here with their outcome in Okta.
+          </EmptyState>
         )}
         {tab === "waiting" && waiting.length > 0 && (
-          <ul className="review-cards">
+          <ul className="queue">
             {waiting.map((r) => (
-              <ReviewCard key={r.id} request={r} onDecided={assigned.reload} />
+              <ReviewItem key={r.id} request={r} onDecided={assigned.reload} />
             ))}
           </ul>
         )}
@@ -79,74 +76,30 @@ export function InboxPage() {
   );
 }
 
-function ReviewCard({ request, onDecided }: { request: AccessRequest; onDecided: () => void }) {
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
-
-  async function approve() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.decide(request.id, { decision: "approve" });
-      toast({
-        tone: "success",
-        title: `Approved #${request.id}`,
-        body: `${request.resource.name} is being granted to ${request.requester.display_name}.`,
-      });
-      onDecided();
-    } catch (err) {
-      setError(err as ApiError);
-      setBusy(false);
-    }
-  }
-
-  return (
-    <li className="review-card">
-      <div className="review-card__head">
-        <Avatar name={request.requester.display_name} />
-        <div className="review-card__who">
-          <strong>{request.requester.display_name}</strong>
-          <span className="muted">{request.requester.email}</span>
-        </div>
-        <time className="review-card__age" dateTime={request.requested_at} title={formatDate(request.requested_at)}>
-          {timeAgo(request.requested_at)}
-        </time>
-      </div>
-      <div className="review-card__resource">
-        <ResourceIcon type={request.resource.type} size="sm" />
-        <span>
-          <strong>{request.resource.name}</strong> <TypeLabel type={request.resource.type} />
-        </span>
-      </div>
-      <blockquote className="quote">{request.justification}</blockquote>
-      {error && <ErrorNotice error={error} />}
-      <div className="review-card__actions">
-        <Link to={`/requests/${request.id}`} className="btn btn--secondary">
-          Review details
-        </Link>
-        <button type="button" className="btn btn--success" onClick={approve} disabled={busy}>
-          {busy ? <Icon name="spinner" size={16} className="spin" /> : <Icon name="check" size={16} />}
-          Approve
-        </button>
-      </div>
-    </li>
-  );
-}
-
 function TabButton({
+  id,
   active,
   onClick,
   count,
   children,
 }: {
+  id: Tab;
   active: boolean;
   onClick: () => void;
   count: number;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <button type="button" role="tab" aria-selected={active} className="tab" onClick={onClick}>
+    <button
+      type="button"
+      role="tab"
+      id={`tab-${id}`}
+      aria-selected={active}
+      aria-controls={`panel-${id}`}
+      tabIndex={active ? 0 : -1}
+      className="tab"
+      onClick={onClick}
+    >
       {children}
       <span className="tab__count">{count}</span>
     </button>

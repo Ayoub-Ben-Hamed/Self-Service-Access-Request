@@ -29,7 +29,7 @@ export function MyRequestsPage() {
     <>
       <PageHeader
         title="My requests"
-        description="Everything you asked for, with its current status. Open one to see its full history."
+        description="Everything you asked for and where it is on its route. Open one for its full timetable."
         actions={
           <>
             <RefreshButton onClick={requests.reload} busy={requests.loading} />
@@ -54,7 +54,7 @@ export function MyRequestsPage() {
           <label className="search search--compact">
             <Icon name="search" size={16} />
             <span className="visually-hidden">Search by resource</span>
-            <input type="search" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input type="search" placeholder="Search by app or group" value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
         </div>
       )}
@@ -63,7 +63,7 @@ export function MyRequestsPage() {
       {requests.error && <ErrorNotice error={requests.error} onRetry={requests.reload} />}
       {requests.data && all.length === 0 && (
         <EmptyState
-          icon="requests"
+          icon="send"
           title="You have not requested anything yet"
           action={
             <Link to="/catalog" className="btn btn--primary">
@@ -71,10 +71,27 @@ export function MyRequestsPage() {
             </Link>
           }
         >
-          Ask for an app or a group; you will follow every step here.
+          Ask for an app or a group; you follow every station of it here.
         </EmptyState>
       )}
-      {all.length > 0 && shown.length === 0 && <EmptyState icon="search" title="No request matches this filter" />}
+      {all.length > 0 && shown.length === 0 && (
+        <EmptyState
+          icon="search"
+          title="No request matches"
+          action={
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={() => {
+                setFilter("all");
+                setQuery("");
+              }}
+            >
+              Show all requests
+            </button>
+          }
+        />
+      )}
       {shown.length > 0 && <RequestTable requests={shown} perspective="requester" />}
     </>
   );

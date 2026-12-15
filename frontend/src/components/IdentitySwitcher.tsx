@@ -20,7 +20,7 @@ export function IdentitySwitcher() {
   return (
     <div className="identity">
       <label htmlFor={id} className="identity__label">
-        Demo identity <span className="demo-chip">no sign-in</span>
+        Acting as <span className="identity__demo">demo, no sign-in</span>
       </label>
       <div className="identity__card">
         <Avatar name={me.display_name} />
