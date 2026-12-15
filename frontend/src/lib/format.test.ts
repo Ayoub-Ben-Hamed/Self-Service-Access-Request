@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { AuditEvent, RequestStatus } from "../api/types";
-import { describeEvent, STATUS_META } from "./format";
+import { describeEvent, initials, STATUS_META, timeAgo } from "./format";
 
 function event(event_type: string, detail: Record<string, unknown> = {}, actor = true): AuditEvent {
   return {
@@ -16,17 +16,16 @@ function event(event_type: string, detail: Record<string, unknown> = {}, actor =
 }
 
 describe("STATUS_META", () => {
-  it("gives every status a distinct glyph and word, not only a color", () => {
+  it("gives every status a distinct icon and word, not only a color", () => {
     const statuses: RequestStatus[] = ["pending", "denied", "provisioning", "provisioned", "failed"];
-    const glyphs = new Set(statuses.map((s) => STATUS_META[s].glyph));
-    expect(glyphs.size).toBe(statuses.length);
-    for (const s of statuses) expect(STATUS_META[s].label.length).toBeGreaterThan(0);
+    expect(new Set(statuses.map((s) => STATUS_META[s].icon)).size).toBe(statuses.length);
+    expect(new Set(statuses.map((s) => STATUS_META[s].label)).size).toBe(statuses.length);
   });
 });
 
 describe("describeEvent", () => {
   it("names the actor and shows the note", () => {
-    expect(describeEvent(event("request.denied", { note: "Use the shared report" }))).toEqual({
+    expect(describeEvent(event("request.denied", { note: "Use the shared report" }))).toMatchObject({
       title: "Denied by Bob",
       body: "Use the shared report",
     });
@@ -40,5 +39,20 @@ describe("describeEvent", () => {
 
   it("falls back to the raw type for unknown events", () => {
     expect(describeEvent(event("something.new")).title).toBe("something.new");
+  });
+});
+
+describe("helpers", () => {
+  it("formats relative time", () => {
+    const now = Date.parse("2026-12-14T12:00:00Z");
+    expect(timeAgo("2026-12-14T11:59:40Z", now)).toBe("just now");
+    const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+    expect(timeAgo("2026-12-14T09:00:00Z", now)).toBe(rtf.format(-3, "hour"));
+  });
+
+  it("builds initials and ignores parenthesized notes", () => {
+    expect(initials("Alice Martin")).toBe("AM");
+    expect(initials("Youba Dreezy (Okta test user)")).toBe("YD");
+    expect(initials("bob")).toBe("B");
   });
 });

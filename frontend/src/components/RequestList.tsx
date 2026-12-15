@@ -1,44 +1,86 @@
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 import type { AccessRequest } from "../api/types";
-import { formatDate } from "../lib/format";
-import { StatusStamp, TypeTag } from "./ui";
+import { formatDate, timeAgo } from "../lib/format";
+import { Icon } from "./Icon";
+import { Avatar, ResourceIcon, StatusBadge, TypeLabel } from "./ui";
 
-/** A ledger of requests. `perspective` decides whether the requester or approver is shown. */
-export function RequestList({
+/** Requests as a table on wide screens and as stacked rows on phones. Whole rows are
+ *  clickable; the resource name is the real link for keyboard and screen reader users. */
+export function RequestTable({
   requests,
   perspective,
 }: {
   requests: AccessRequest[];
   perspective: "requester" | "approver";
 }) {
+  const navigate = useNavigate();
   return (
-    <ol className="ledger">
-      {requests.map((r) => (
-        <li key={r.id} className="ledger__row">
-          <Link to={`/requests/${r.id}`} className="ledger__link">
-            <span className="ledger__id">#{r.id}</span>
-            <span className="ledger__main">
-              <span className="ledger__title">
-                <TypeTag type={r.resource.type} /> {r.resource.name}
-              </span>
-              <span className="ledger__sub">
-                {perspective === "approver"
-                  ? `${r.requester.display_name}: "${truncate(r.justification, 90)}"`
-                  : `Approver: ${r.approver?.display_name ?? "none"}`}
-              </span>
-            </span>
-            <time className="ledger__date" dateTime={r.requested_at}>
-              {formatDate(r.requested_at)}
-            </time>
-            <StatusStamp status={r.status} />
-          </Link>
-        </li>
-      ))}
-    </ol>
+    <div className="table-card">
+      <table className="table">
+        <thead>
+          <tr>
+            <th scope="col">Resource</th>
+            <th scope="col">Status</th>
+            <th scope="col">{perspective === "approver" ? "Requester" : "Approver"}</th>
+            <th scope="col">Requested</th>
+            <th scope="col">
+              <span className="visually-hidden">Open</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {requests.map((r) => {
+            const person = perspective === "approver" ? r.requester : r.approver;
+            return (
+              <tr key={r.id} onClick={() => navigate(`/requests/${r.id}`)}>
+                <td>
+                  <div className="cell-resource">
+                    <ResourceIcon type={r.resource.type} size="sm" />
+                    <div>
+                      <a
+                        href={`/requests/${r.id}`}
+                        className="cell-resource__name"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          navigate(`/requests/${r.id}`);
+                        }}
+                      >
+                        {r.resource.name}
+                      </a>
+                      <span className="cell-resource__meta">
+                        #{r.id} · <TypeLabel type={r.resource.type} />
+                      </span>
+                    </div>
+                  </div>
+                </td>
+                <td data-label="Status">
+                  <StatusBadge status={r.status} />
+                </td>
+                <td data-label={perspective === "approver" ? "Requester" : "Approver"}>
+                  {person ? (
+                    <span className="cell-person">
+                      <Avatar name={person.display_name} size="sm" />
+                      {person.display_name}
+                    </span>
+                  ) : (
+                    <span className="muted">None</span>
+                  )}
+                </td>
+                <td data-label="Requested">
+                  <time dateTime={r.requested_at} title={formatDate(r.requested_at)}>
+                    {timeAgo(r.requested_at)}
+                  </time>
+                </td>
+                <td className="cell-chevron">
+                  <Icon name="chevronRight" size={16} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
-}
-
-function truncate(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
