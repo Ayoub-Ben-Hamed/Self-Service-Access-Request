@@ -16,7 +16,7 @@ _real_getaddrinfo = socket.getaddrinfo
 
 @pytest.fixture(autouse=True)
 def no_network(request, monkeypatch):
-    """Automated tests never reach Okta or any other host (CLAUDE.md). Name resolution for
+    """Automated tests never reach Okta or any other host. Name resolution for
     anything but localhost fails, so an unmocked HTTP call breaks the test loudly. Live
     tests (`-m live`) are exempt."""
     if request.node.get_closest_marker("live"):

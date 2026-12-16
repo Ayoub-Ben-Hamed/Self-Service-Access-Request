@@ -36,12 +36,8 @@ build/
 .DS_Store
 Thumbs.db
 
-# Explanation and instruction docs stay local (user decision, D-016)
-CLAUDE.md
+# Explanation docs stay local (user decision, D-016)
 docs/
-
-# Claude Code local settings
-.claude/
 
 # TypeScript incremental build info
 *.tsbuildinfo
