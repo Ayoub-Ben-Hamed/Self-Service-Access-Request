@@ -1,4 +1,4 @@
-"""API tests through an async HTTP client. Scenario ids refer to docs/SCENARIOS.md."""
+"""API tests through an async HTTP client. Scenario ids refer to the scenario list."""
 
 import pytest
 from sqlalchemy import update

@@ -1,6 +1,6 @@
 """Okta Management API client on httpx (the real gateway).
 
-Endpoints checked against the Okta API reference on 2026-12-14 (see docs/modules/03).
+Endpoints checked against the Okta API reference on 2026-12-14 (module 3 notes).
 Authentication: "Authorization: SSWS <token>". The token is set once on the httpx client
 and never copied into messages, results, logs or repr output.
 """

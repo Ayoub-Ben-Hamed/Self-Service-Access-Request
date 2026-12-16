@@ -7,7 +7,7 @@
 #   .venv\Scripts\python -m pytest           # tests (no network, no Okta)
 #   .venv\Scripts\python -m coverage run -m pytest ; .venv\Scripts\python -m coverage report
 #   .venv\Scripts\ruff check . ; .venv\Scripts\ruff format --check .
-#   Browser smoke test: from frontend/, npm run smoke (see docs/DEMO.md)
+#   Browser smoke test: from frontend/, npm run smoke (see README.md, Tests)
 
 [build-system]
 requires = ["setuptools>=75"]

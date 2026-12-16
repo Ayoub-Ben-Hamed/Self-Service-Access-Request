@@ -1,6 +1,6 @@
 """Approval to provisioning, end to end through the API, with the in-memory Okta fake.
 
-Scenario ids refer to docs/SCENARIOS.md. `runner.drain()` waits for the background work
+Scenario ids refer to the scenario list. `runner.drain()` waits for the background work
 that the decide call scheduled (the HTTP response itself never waits for Okta).
 """
 

@@ -8,7 +8,7 @@ approver's own request has a reviewer), and the employees Alice, Carol and Erin.
 Catalog: Expense App (app), Finance Readers (group), Engineering Wiki (app) and Legacy
 CRM (inactive). Requests: one pending, one denied, one provisioned and one failed, each
 with an audit trail that matches the lifecycle. Alice starts with none, so the demo
-script (docs/DEMO.md) begins with her first request.
+script (README.md, Demo flow) begins with her first request.
 
 Okta ids are never written in code. They come from the environment:
 OKTA_TEST_USER_ID is Alice, OKTA_TEST_APP_ID is Expense App, OKTA_TEST_GROUP_ID is Finance

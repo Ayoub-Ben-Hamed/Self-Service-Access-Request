@@ -41,7 +41,7 @@ async def run(args: argparse.Namespace) -> int:
             print(f"\nToken check FAILED: {exc}")
             return 1
         print(f"\nToken check OK. The token acts as {admin.login} ({admin.status}).")
-        print("It has every permission of that admin (see docs/OKTA_SETUP.md).")
+        print("It has every permission of that admin (see README.md, Okta prerequisites).")
 
         test_ids = [
             ("OKTA_TEST_USER_ID", settings.okta_test_user_id, None),

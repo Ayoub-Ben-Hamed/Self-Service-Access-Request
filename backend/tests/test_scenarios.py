@@ -1,4 +1,4 @@
-"""End-to-end scenarios S1 to S18 (docs/SCENARIOS.md), one test per scenario.
+"""End-to-end scenarios S1 to S18 (scenario list in README.md), one test per scenario.
 
 Each test drives the whole application the way the UI does: HTTP calls with the demo
 identity header, the services, the background provisioning runner and the app lifespan

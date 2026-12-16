@@ -1,6 +1,6 @@
 """The real httpx gateway against mocked Okta responses (respx). No network.
 
-Scenario ids (S1, S2, S4, S9, S10) refer to docs/SCENARIOS.md; these are the integration
+Scenario ids (S1, S2, S4, S9, S10) refer to the scenario list; these are the integration
 parts. The full flows through the API come with module 5.
 """
 
