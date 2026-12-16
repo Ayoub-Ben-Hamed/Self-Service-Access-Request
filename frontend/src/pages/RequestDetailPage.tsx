@@ -205,7 +205,7 @@ export function RequestDetailPage() {
                 </Fact>
               )}
               {request.provisioning_attempts > 0 && (
-                <Fact label="Okta API calls">
+                <Fact label="Provisioning attempts">
                   <span className="num">{request.provisioning_attempts}</span>
                 </Fact>
               )}

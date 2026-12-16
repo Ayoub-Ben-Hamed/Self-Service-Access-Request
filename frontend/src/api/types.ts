@@ -1,6 +1,8 @@
 // Shapes returned by the backend (see backend/app/schemas.py).
 
 export type ResourceType = "app" | "group";
+/** GET /health "okta": which gateway the backend uses (see backend/app/okta/factory.py). */
+export type OktaMode = "real" | "simulated" | "unconfigured" | "injected";
 export type RequestStatus = "pending" | "denied" | "provisioning" | "provisioned" | "failed";
 
 export interface UserSummary {

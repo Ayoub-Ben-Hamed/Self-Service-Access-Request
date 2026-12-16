@@ -3,6 +3,7 @@
 import { authHeaders } from "../auth/identity";
 import type {
   AccessRequest,
+  OktaMode,
   AuditEvent,
   Decision,
   RequestFilters,
@@ -84,7 +85,7 @@ function query(params: object): string {
 export interface Health {
   status: "ok";
   database: "ok";
-  okta: "real" | "simulated" | "injected";
+  okta: OktaMode;
 }
 
 export const api = {

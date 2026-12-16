@@ -97,5 +97,9 @@ class OktaUnavailableError(OktaError):
     retryable = True
 
 
+class OktaInvalidIdError(OktaError):
+    """An id does not have the Okta id format, so no call was made (placeholder or typo)."""
+
+
 class OktaAmbiguousError(OktaError):
     """A lookup that must match one object matched several."""

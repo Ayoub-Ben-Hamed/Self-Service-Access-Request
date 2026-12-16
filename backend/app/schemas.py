@@ -16,6 +16,11 @@ Justification = Annotated[
 ]
 Note = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 
+# Database ids are positive 32-bit integers. A larger number would overflow SQLite's
+# INTEGER binding and surface as a 500, so it is rejected as invalid input instead.
+MAX_DB_ID = 2**31 - 1
+DbId = Annotated[int, Field(ge=1, le=MAX_DB_ID)]
+
 
 class ReadModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -54,7 +59,7 @@ class ResourceRead(ResourceSummary):
 class AccessRequestCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    resource_id: int = Field(gt=0)
+    resource_id: DbId
     justification: Justification
 
 
@@ -72,10 +77,13 @@ class DecisionCreate(BaseModel):
 
 
 class AccessRequestFilters(BaseModel):
+    # A misspelled filter (?statu=pending) is an error, not a silently unfiltered list.
+    model_config = ConfigDict(extra="forbid")
+
     status: RequestStatus | None = None
-    requester_id: int | None = None
-    resource_id: int | None = None
-    approver_id: int | None = None  # the approver's inbox: requests assigned to them
+    requester_id: DbId | None = None
+    resource_id: DbId | None = None
+    approver_id: DbId | None = None  # the approver's inbox: requests assigned to them
 
 
 class AccessRequestRead(ReadModel):
@@ -111,8 +119,11 @@ class AuditEventRead(ReadModel):
 class HealthRead(BaseModel):
     status: Literal["ok"]
     database: Literal["ok"]
-    okta: Literal["real", "simulated", "injected"] = Field(
-        description="real: Okta API; simulated: in-memory, nothing reaches Okta"
+    okta: Literal["real", "simulated", "unconfigured", "injected"] = Field(
+        description=(
+            "real: Okta API; simulated: in-memory, nothing reaches Okta; unconfigured: "
+            "approvals fail with a clear reason until Okta is configured"
+        )
     )
 
 

@@ -48,3 +48,7 @@ docs/
 
 # Notification outbox (demo)
 outbox.jsonl
+
+# Playwright smoke test output
+test-results/
+playwright-report/

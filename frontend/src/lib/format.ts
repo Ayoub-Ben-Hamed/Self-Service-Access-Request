@@ -1,10 +1,41 @@
 import type { IconName } from "../components/Icon";
-import type { AuditEvent, RequestStatus } from "../api/types";
+import type { AuditEvent, OktaMode, RequestStatus } from "../api/types";
 
 export const JUSTIFICATION_MIN = 10;
 export const JUSTIFICATION_MAX = 1000;
 
 export type Tone = "neutral" | "info" | "warning" | "success" | "danger" | "accent";
+
+/** How the UI names the backend's Okta mode. "unconfigured" must never read as working. */
+export const OKTA_MODE_META: Record<
+  OktaMode,
+  { tone: "real" | "simulated" | "unconfigured"; title: string; hint: string; sentence: string }
+> = {
+  real: {
+    tone: "real",
+    title: "Live Okta org",
+    hint: "Approvals change real access",
+    sentence: "Connected to a live Okta org: approvals change real access.",
+  },
+  simulated: {
+    tone: "simulated",
+    title: "Okta simulated",
+    hint: "Nothing is written to Okta",
+    sentence: "Okta is simulated here: nothing is written to an Okta org.",
+  },
+  injected: {
+    tone: "simulated",
+    title: "Okta simulated",
+    hint: "Nothing is written to Okta",
+    sentence: "Okta is simulated here: nothing is written to an Okta org.",
+  },
+  unconfigured: {
+    tone: "unconfigured",
+    title: "Okta not configured",
+    hint: "Approvals will fail until it is set up",
+    sentence: "Okta is not configured: approvals end in Failed with the reason, until it is set up.",
+  },
+};
 
 /** Each status has an icon and a word, so it never depends on color alone. */
 export const STATUS_META: Record<

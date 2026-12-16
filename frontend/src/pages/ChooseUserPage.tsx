@@ -4,6 +4,7 @@ import { Icon } from "../components/Icon";
 import { Wordmark } from "../components/Layout";
 import { LineMap } from "../components/RouteLine";
 import { Avatar, ErrorNotice, Skeleton } from "../components/ui";
+import { OKTA_MODE_META } from "../lib/format";
 import { useAsync } from "../lib/useAsync";
 
 /** Shown until a demo identity is chosen (or when the chosen one no longer exists). */
@@ -12,7 +13,7 @@ export function ChooseUserPage({ problem }: { problem?: string }) {
   const health = useAsync(() => api.health(), []);
   const employee = users.data?.find((u) => !u.is_approver);
   const approver = users.data?.find((u) => u.is_approver);
-  const real = health.data?.okta === "real";
+  const mode = health.data ? (OKTA_MODE_META[health.data.okta] ?? OKTA_MODE_META.unconfigured) : null;
 
   return (
     <main id="main" className="welcome">
@@ -30,12 +31,10 @@ export function ChooseUserPage({ problem }: { problem?: string }) {
           <Icon name="arrowRight" size={16} className="welcome__jump-icon" />
         </a>
         <LineMap tone="dark" />
-        {health.data && (
-          <p className={`welcome__mode${real ? " welcome__mode--real" : ""}`}>
+        {mode && (
+          <p className={`welcome__mode welcome__mode--${mode.tone}`}>
             <span className="okta-mode__dot" aria-hidden="true" />
-            {real
-              ? "Connected to a live Okta org: approvals change real access."
-              : "Okta is simulated here: nothing is written to an Okta org."}
+            {mode.sentence}
           </p>
         )}
       </section>

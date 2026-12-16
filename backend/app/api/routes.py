@@ -3,12 +3,13 @@ shapes the response. No business decisions here."""
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Path, Query, Request, Response, status
 from sqlalchemy import select, text
 
 from app.api.deps import CurrentUser, DispatcherDep, NotifierDep, SessionDep, SettingsDep
 from app.models import Resource, User
 from app.schemas import (
+    MAX_DB_ID,
     AccessRequestCreate,
     AccessRequestFilters,
     AccessRequestRead,
@@ -29,6 +30,8 @@ def _errors(*codes: int) -> dict[int | str, dict[str, Any]]:
 
 
 router = APIRouter(prefix="/api/v1")
+
+RequestId = Annotated[int, Path(ge=1, le=MAX_DB_ID, description="Access request id")]
 
 
 @router.get("/health", response_model=HealthRead, tags=["system"])
@@ -75,7 +78,7 @@ async def list_resources(session: SessionDep, _: CurrentUser) -> Any:
     response_model=AccessRequestRead,
     status_code=status.HTTP_201_CREATED,
     tags=["requests"],
-    responses=_errors(401, 409, 422),
+    responses=_errors(401, 409, 413, 429),
 )
 async def create_request(
     body: AccessRequestCreate, user: CurrentUser, session: SessionDep, settings: SettingsDep
@@ -91,7 +94,7 @@ async def create_request(
     responses=_errors(401, 422),
 )
 async def list_requests(
-    filters: Annotated[AccessRequestFilters, Depends()], user: CurrentUser, session: SessionDep
+    filters: Annotated[AccessRequestFilters, Query()], user: CurrentUser, session: SessionDep
 ) -> Any:
     return await svc.list_requests(session, user, filters)
 
@@ -102,7 +105,7 @@ async def list_requests(
     tags=["requests"],
     responses=_errors(401, 404),
 )
-async def get_request(request_id: int, user: CurrentUser, session: SessionDep) -> Any:
+async def get_request(request_id: RequestId, user: CurrentUser, session: SessionDep) -> Any:
     return await svc.get_visible_request(session, user, request_id)
 
 
@@ -111,10 +114,10 @@ async def get_request(request_id: int, user: CurrentUser, session: SessionDep) -
     response_model=AccessRequestRead,
     tags=["requests"],
     summary="Approve or deny. Approve returns 202: provisioning continues in the background",
-    responses={**_errors(401, 403, 404, 409, 422), 202: {"model": AccessRequestRead}},
+    responses={**_errors(401, 403, 404, 409, 413, 429), 202: {"model": AccessRequestRead}},
 )
 async def decide(
-    request_id: int,
+    request_id: RequestId,
     body: DecisionCreate,
     user: CurrentUser,
     session: SessionDep,
@@ -134,10 +137,10 @@ async def decide(
     status_code=status.HTTP_202_ACCEPTED,
     tags=["requests"],
     summary="Retry provisioning of a failed request",
-    responses=_errors(401, 403, 404, 409),
+    responses=_errors(401, 403, 404, 409, 413, 429),
 )
 async def retry(
-    request_id: int, user: CurrentUser, session: SessionDep, dispatcher: DispatcherDep
+    request_id: RequestId, user: CurrentUser, session: SessionDep, dispatcher: DispatcherDep
 ) -> Any:
     return await svc.retry(session, user, request_id, dispatcher)
 
@@ -148,5 +151,5 @@ async def retry(
     tags=["requests"],
     responses=_errors(401, 404),
 )
-async def audit(request_id: int, user: CurrentUser, session: SessionDep) -> Any:
+async def audit(request_id: RequestId, user: CurrentUser, session: SessionDep) -> Any:
     return await svc.list_audit_events(session, user, request_id)

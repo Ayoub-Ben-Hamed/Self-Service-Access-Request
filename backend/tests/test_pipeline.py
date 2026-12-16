@@ -9,7 +9,7 @@ import logging
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.db import create_session_factory
 from app.main import create_app
@@ -335,16 +335,78 @@ async def test_health_reports_okta_mode(api):
     assert (await api.get("/api/v1/health")).json()["okta"] == "injected"
 
 
-async def test_unconfigured_okta_uses_simulated_gateway(engine, settings):
+async def test_unconfigured_okta_fails_grants_with_a_clear_reason(
+    engine, settings, session, alice, bob, expense_app
+):
+    # D-049: without Okta settings the app starts, but nothing is shown as granted.
     app = create_app(settings=settings, session_factory=create_session_factory(engine))
-    assert app.state.okta_mode == "simulated"
+    assert app.state.okta_mode == "unconfigured"
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as api:
+        assert (await api.get("/api/v1/health")).json()["okta"] == "unconfigured"
+        request_id = await request_and_approve(api, app.state.runner, alice, bob, expense_app)
+        request = await get(api, alice, request_id)
+    assert request["status"] == "failed"
+    assert request["failure_reason"].startswith("Okta is not configured")
+    assert "OKTA_SIMULATED=true" in request["failure_reason"]
 
 
 async def test_simulated_mode_provisions_demo_ids(
     engine, settings, session, alice, bob, expense_app
 ):
+    settings = settings.model_copy(update={"okta_simulated": True})
     app = create_app(settings=settings, session_factory=create_session_factory(engine))
+    assert app.state.okta_mode == "simulated"
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as api:
         request_id = await request_and_approve(api, app.state.runner, alice, bob, expense_app)
         assert (await get(api, alice, request_id))["status"] == "provisioned"
     assert await session.scalar(select(User.id).where(User.id == alice.id))
+
+
+# --- Module 6: races inside the runner ---------------------------------------------------
+
+
+async def finish_elsewhere(engine, request_id: int, status: RequestStatus) -> None:
+    """Another worker (say, a second process) closes the request while Okta is called."""
+    async with create_session_factory(engine)() as other:
+        await other.execute(
+            update(AccessRequest).where(AccessRequest.id == request_id).values(status=status)
+        )
+        await other.commit()
+
+
+async def test_request_closed_during_the_okta_call_is_left_alone(
+    api, runner, engine, fake, notifier, alice, bob, expense_app, caplog
+):
+    original = fake.has_access
+
+    async def has_access(user_id, resource):
+        await finish_elsewhere(engine, 1, RequestStatus.PROVISIONED)
+        return await original(user_id, resource)
+
+    fake.has_access = has_access
+    request_id = await request_and_approve(api, runner, alice, bob, expense_app)
+
+    assert request_id == 1
+    assert (await get(api, bob, request_id))["status"] == "provisioned"
+    assert await events(api, bob, request_id) == ["request.created", "request.approved"]
+    assert notifier.sent == []  # the other worker owns the outcome and its notification
+    assert "changed during provisioning" in caplog.text
+
+
+async def test_unexpected_error_after_another_worker_finished_changes_nothing(
+    api, runner, engine, fake, notifier, alice, bob, expense_app
+):
+    async def has_access(user_id, resource):
+        await finish_elsewhere(engine, 1, RequestStatus.PROVISIONED)
+        raise RuntimeError("bug after the other worker finished")
+
+    fake.has_access = has_access
+    request_id = await request_and_approve(api, runner, alice, bob, expense_app)
+    request = await get(api, bob, request_id)
+    assert request["status"] == "provisioned"
+    assert request["failure_reason"] is None
+    assert notifier.sent == []
+
+
+async def test_recover_with_nothing_stuck_does_nothing(runner):
+    assert await runner.recover() == []

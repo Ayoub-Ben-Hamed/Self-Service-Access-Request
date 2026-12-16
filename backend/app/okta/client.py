@@ -15,6 +15,7 @@ from urllib.parse import quote
 import httpx
 
 from app.config import Settings
+from app.identifiers import OktaKind, normalize_domain, okta_id_problem
 from app.models import ResourceType
 from app.okta.gateway import ALREADY_ASSIGNED, failure_result
 from app.okta.types import (
@@ -25,6 +26,7 @@ from app.okta.types import (
     OktaError,
     OktaForbiddenError,
     OktaGroup,
+    OktaInvalidIdError,
     OktaUnavailableError,
     OktaUser,
     ProvisionResult,
@@ -37,13 +39,15 @@ RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 PAGE_LIMIT = 200  # documented maximum for /users/{id}/groups
 MAX_PAGES = 50  # safety stop for pagination
 
+__all__ = ["HttpxOktaGateway", "normalize_domain"]
 
-def normalize_domain(domain: str) -> str:
-    """Accept "dev-1.okta.com", "https://dev-1.okta.com" or with a trailing slash."""
-    value = domain.strip().removeprefix("https://").removeprefix("http://").rstrip("/")
-    if not value or "/" in value or " " in value:
-        raise ValueError("OKTA_DOMAIN must be a host name such as dev-12345678.okta.com")
-    return value
+
+def _checked(kind: OktaKind, value: str) -> str:
+    """Return the id URL-quoted, or raise before any call if it is not an Okta id."""
+    problem = okta_id_problem(kind, value)
+    if problem:
+        raise OktaInvalidIdError(problem)
+    return quote(value, safe="")
 
 
 class _Outcome:
@@ -223,7 +227,7 @@ class HttpxOktaGateway:
         )
 
     async def get_user(self, user_id: str) -> OktaUser | None:
-        data = await self._get_json(f"/users/{quote(user_id, safe='')}", "Get user")
+        data = await self._get_json(f"/users/{_checked('user', user_id)}", "Get user")
         return self._user(data) if data else None
 
     async def get_current_admin(self) -> OktaUser:
@@ -245,7 +249,7 @@ class HttpxOktaGateway:
         return self._user(users[0]) if users else None
 
     async def get_app(self, app_id: str) -> OktaApp | None:
-        data = await self._get_json(f"/apps/{quote(app_id, safe='')}", "Get app")
+        data = await self._get_json(f"/apps/{_checked('app', app_id)}", "Get app")
         if not data:
             return None
         return OktaApp(
@@ -256,16 +260,16 @@ class HttpxOktaGateway:
         )
 
     async def get_group(self, group_id: str) -> OktaGroup | None:
-        data = await self._get_json(f"/groups/{quote(group_id, safe='')}", "Get group")
+        data = await self._get_json(f"/groups/{_checked('group', group_id)}", "Get group")
         if not data:
             return None
         name = data.get("profile", {}).get("name", "")
         return OktaGroup(id=data["id"], name=name, type=data.get("type", ""))
 
     async def has_access(self, user_id: str, resource: ResourceRef) -> bool:
-        user = quote(user_id, safe="")
+        user = _checked("user", user_id)
         if resource.type is ResourceType.APP:
-            app = quote(resource.okta_id, safe="")
+            app = _checked("app", resource.okta_id)
             outcome = await self._send("GET", f"/apps/{app}/users/{user}")
             if outcome.status == 200:
                 return True
@@ -273,6 +277,7 @@ class HttpxOktaGateway:
                 return False
             self._raise(outcome, "App assignment check")
 
+        _checked("group", resource.okta_id)
         # No direct membership endpoint: page through the user's groups (Link rel="next").
         url: str | None = f"/users/{user}/groups"
         params: dict[str, Any] | None = {"limit": PAGE_LIMIT}
@@ -357,25 +362,32 @@ class HttpxOktaGateway:
         )
 
     async def assign_user_to_app(self, user_id: str, app_id: str) -> ProvisionResult:
+        try:
+            app, _ = _checked("app", app_id), _checked("user", user_id)
+        except OktaInvalidIdError as exc:
+            return failure_result(None, None, None, explanation=str(exc))
         outcome = await self._send(
-            "POST", f"/apps/{quote(app_id, safe='')}/users", json={"id": user_id, "scope": "USER"}
+            "POST", f"/apps/{app}/users", json={"id": user_id, "scope": "USER"}
         )
         return self._result(outcome, 200)
 
     async def add_user_to_group(self, user_id: str, group_id: str) -> ProvisionResult:
-        path = f"/groups/{quote(group_id, safe='')}/users/{quote(user_id, safe='')}"
+        try:
+            path = f"/groups/{_checked('group', group_id)}/users/{_checked('user', user_id)}"
+        except OktaInvalidIdError as exc:
+            return failure_result(None, None, None, explanation=str(exc))
         return self._result(await self._send("PUT", path), 204)
 
     # --- Cleanup (live tests, manual revocation) -----------------------------------------
 
     async def unassign_user_from_app(self, user_id: str, app_id: str) -> None:
-        path = f"/apps/{quote(app_id, safe='')}/users/{quote(user_id, safe='')}"
+        path = f"/apps/{_checked('app', app_id)}/users/{_checked('user', user_id)}"
         outcome = await self._send("DELETE", path, params={"sendEmail": "false"})
         if outcome.status not in (204, 404):
             self._raise(outcome, "Unassign from app")
 
     async def remove_user_from_group(self, user_id: str, group_id: str) -> None:
-        path = f"/groups/{quote(group_id, safe='')}/users/{quote(user_id, safe='')}"
+        path = f"/groups/{_checked('group', group_id)}/users/{_checked('user', user_id)}"
         outcome = await self._send("DELETE", path)
         if outcome.status not in (204, 404):
             self._raise(outcome, "Remove from group")

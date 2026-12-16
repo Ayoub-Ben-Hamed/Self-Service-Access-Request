@@ -1,3 +1,4 @@
+import socket
 from collections.abc import AsyncIterator
 
 import pytest
@@ -8,6 +9,37 @@ from app.config import Settings
 from app.db import create_engine, create_session_factory
 from app.main import create_app
 from app.models import Base, Resource, ResourceType, User
+
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "test"}
+_real_getaddrinfo = socket.getaddrinfo
+
+
+@pytest.fixture(autouse=True)
+def no_network(request, monkeypatch):
+    """Automated tests never reach Okta or any other host (CLAUDE.md). Name resolution for
+    anything but localhost fails, so an unmocked HTTP call breaks the test loudly. Live
+    tests (`-m live`) are exempt."""
+    if request.node.get_closest_marker("live"):
+        return
+
+    def guarded(host, *args, **kwargs):
+        if isinstance(host, bytes):
+            host = host.decode()
+        if host not in _LOCAL_HOSTS:
+            raise OSError(f"Network access to {host!r} is blocked in tests")
+        return _real_getaddrinfo(host, *args, **kwargs)
+
+    monkeypatch.setattr(socket, "getaddrinfo", guarded)
+
+
+@pytest.fixture(autouse=True)
+def isolated_env(request, monkeypatch):
+    """Tests build their own Settings; variables exported by the shell or CI (placeholder
+    Okta values, for example) must not change them. Live tests keep the real environment."""
+    if request.node.get_closest_marker("live"):
+        return
+    for name in Settings.model_fields:
+        monkeypatch.delenv(name.upper(), raising=False)
 
 
 @pytest.fixture

@@ -2,7 +2,8 @@
 
 from collections.abc import AsyncIterator
 
-from sqlalchemy import event
+from sqlalchemy import event, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -11,7 +12,7 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.pool import StaticPool
 
-from app.config import get_settings
+from app.config import ConfigError, get_settings
 
 
 def _enable_sqlite_foreign_keys(dbapi_connection, _record) -> None:
@@ -38,6 +39,18 @@ def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSessi
     # expire_on_commit=False: objects stay readable after commit without a new query,
     # which async code cannot do implicitly.
     return async_sessionmaker(engine, expire_on_commit=False)
+
+
+async def check_schema(session_factory: async_sessionmaker[AsyncSession]) -> None:
+    """Fail at startup with a clear message when the tables do not exist yet."""
+    try:
+        async with session_factory() as session:
+            await session.execute(text("SELECT 1 FROM access_requests LIMIT 1"))
+    except OperationalError as exc:
+        raise ConfigError(
+            "The database has no schema (or cannot be opened). Run `alembic upgrade head` "
+            f"from backend/ first. Database error: {exc.orig}"
+        ) from None
 
 
 engine = create_engine(get_settings().database_url)

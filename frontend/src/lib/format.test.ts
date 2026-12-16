@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { AuditEvent, RequestStatus } from "../api/types";
-import { describeEvent, initials, STATUS_META, timeAgo } from "./format";
+import { describeEvent, initials, OKTA_MODE_META, STATUS_META, timeAgo } from "./format";
 
 function event(event_type: string, detail: Record<string, unknown> = {}, actor = true): AuditEvent {
   return {
@@ -54,5 +54,20 @@ describe("helpers", () => {
     expect(initials("Alice Martin")).toBe("AM");
     expect(initials("Youba Dreezy (Okta test user)")).toBe("YD");
     expect(initials("bob")).toBe("B");
+  });
+});
+
+describe("OKTA_MODE_META", () => {
+  it("never presents an unconfigured backend as working", () => {
+    const meta = OKTA_MODE_META.unconfigured;
+    expect(meta.tone).toBe("unconfigured");
+    expect(meta.title).toMatch(/not configured/i);
+    expect(meta.hint).toMatch(/fail/i);
+  });
+
+  it("only calls the real org live", () => {
+    expect(OKTA_MODE_META.real.title).toMatch(/live/i);
+    expect(OKTA_MODE_META.simulated.title).not.toMatch(/live/i);
+    expect(OKTA_MODE_META.injected.tone).toBe("simulated");
   });
 });

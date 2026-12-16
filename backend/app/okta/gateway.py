@@ -55,10 +55,13 @@ def failure_result(
     retryable: bool = False,
     retry_after_seconds: float | None = None,
     failed_attempts: tuple = (),
+    explanation: str | None = None,
 ) -> ProvisionResult:
     """Build the failed ProvisionResult for an Okta error. Shared by real and fake gateways
-    so both describe failures the same way."""
-    explanation, known_retryable = KNOWN_ERRORS.get(error_code or "", (None, False))
+    so both describe failures the same way. `explanation` replaces the generated one, for
+    failures that never got an HTTP answer for a known reason (bad id, not configured)."""
+    known, known_retryable = KNOWN_ERRORS.get(error_code or "", (None, False))
+    explanation = explanation or known
     if explanation is None:
         if status_code is None:
             explanation = "Okta did not respond (timeout or network error)"
@@ -94,6 +97,10 @@ async def provision_access(
                 success=True, already_had_access=True, detail="User already had this access"
             )
     except OktaError as exc:
+        if exc.status_code is None and not exc.retryable:
+            # Stopped before or without an HTTP answer for a known reason (invalid id,
+            # foreign pagination link): say that, not "Okta did not respond".
+            return failure_result(None, exc.error_code, None, explanation=str(exc))
         return failure_result(exc.status_code, exc.error_code, str(exc), retryable=exc.retryable)
 
     if resource.type is ResourceType.APP:

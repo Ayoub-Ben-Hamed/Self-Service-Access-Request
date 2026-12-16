@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { api, type Health } from "../api/client";
 import { useMe } from "../auth/session";
 import { useOnChange } from "../lib/events";
+import { OKTA_MODE_META } from "../lib/format";
 import { originOf } from "../lib/nav";
 import { useAsync } from "../lib/useAsync";
 import { Icon, type IconName } from "./Icon";
@@ -113,17 +114,13 @@ export function Wordmark({ size = "md" }: { size?: "md" | "lg" }) {
 }
 
 function OktaMode({ health, compact = false }: { health: Health; compact?: boolean }) {
-  const real = health.okta === "real";
+  const mode = OKTA_MODE_META[health.okta] ?? OKTA_MODE_META.unconfigured;
   return (
-    <div className={`okta-mode okta-mode--${real ? "real" : "simulated"}${compact ? " okta-mode--compact" : ""}`}>
+    <div className={`okta-mode okta-mode--${mode.tone}${compact ? " okta-mode--compact" : ""}`}>
       <span className="okta-mode__dot" aria-hidden="true" />
       <span className="okta-mode__text">
-        <span className="okta-mode__title">{real ? "Live Okta org" : "Okta simulated"}</span>
-        {!compact && (
-          <span className="okta-mode__hint">
-            {real ? "Approvals change real access" : "Nothing is written to Okta"}
-          </span>
-        )}
+        <span className="okta-mode__title">{mode.title}</span>
+        {!compact && <span className="okta-mode__hint">{mode.hint}</span>}
       </span>
     </div>
   );

@@ -5,6 +5,7 @@ X-Demo-User-Id header (demo simplification, D-009). In production it would valid
 Okta OIDC access token and map its `sub` claim to users.okta_id; nothing else changes.
 """
 
+import re
 from collections.abc import AsyncIterator
 from typing import Annotated
 
@@ -18,6 +19,7 @@ from app.notifications import Notifier
 from app.provisioning import ProvisioningDispatcher
 
 DEMO_USER_HEADER = "X-Demo-User-Id"
+_USER_ID = re.compile(r"[1-9][0-9]{0,8}")  # ASCII digits only, fits a database id
 
 
 def get_settings(request: Request) -> Settings:
@@ -60,7 +62,7 @@ async def get_current_user(
         )
     if x_demo_user_id is None:
         raise AppError(401, "missing_identity", f"Send the {DEMO_USER_HEADER} header")
-    if not x_demo_user_id.isdigit():
+    if not _USER_ID.fullmatch(x_demo_user_id):
         raise AppError(401, "invalid_identity", f"{DEMO_USER_HEADER} must be a user id")
     user = await session.get(User, int(x_demo_user_id))
     if user is None:

@@ -370,6 +370,11 @@ time {
   box-shadow: 0 0 0 3px rgb(255 199 44 / 0.25);
 }
 
+.okta-mode--unconfigured .okta-mode__dot {
+  background: var(--red);
+  box-shadow: 0 0 0 3px rgb(198 40 40 / 0.3);
+}
+
 .okta-mode__text {
   display: grid;
 }
@@ -2594,6 +2599,11 @@ textarea[aria-invalid="true"]:focus {
 
 .welcome__mode--real .okta-mode__dot {
   background: var(--amber);
+}
+
+.welcome__mode--unconfigured .okta-mode__dot {
+  background: var(--red);
+  box-shadow: 0 0 0 3px rgb(198 40 40 / 0.3);
 }
 
 .welcome__pick {

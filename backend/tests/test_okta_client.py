@@ -17,6 +17,7 @@ from app.okta import (
     OktaAuthError,
     OktaError,
     OktaForbiddenError,
+    OktaInvalidIdError,
     OktaUnavailableError,
     ResourceRef,
     provision_access,
@@ -26,9 +27,9 @@ from app.okta.client import HttpxOktaGateway, normalize_domain
 DOMAIN = "dev-test.okta.com"
 BASE = f"https://{DOMAIN}/api/v1"
 TOKEN = "00TEST-super-secret-token-value"
-USER = "00u1"
-APP = "0oa1"
-GROUP = "00g1"
+USER = "00u1alice00000000000"  # real Okta ids: 3-char prefix + 17 letters or digits
+APP = "0oa1expense000000000"
+GROUP = "00g1finance000000000"
 NOW = 1_000_000.0
 
 
@@ -121,8 +122,8 @@ async def test_get_user(gateway, okta):
 
 @pytest.mark.parametrize(("status", "code"), [(404, "E0000007"), (410, "E0000156")])
 async def test_missing_user_is_none(gateway, okta, status, code):
-    okta.get("/users/00u404").mock(return_value=okta_error(status, code, "Not found"))
-    assert await gateway.get_user("00u404") is None
+    okta.get("/users/00u404missing0000000").mock(return_value=okta_error(status, code, "Not found"))
+    assert await gateway.get_user("00u404missing0000000") is None
 
 
 async def test_bad_token_raises_auth_error(gateway, okta):
@@ -411,3 +412,93 @@ def test_settings_and_gateway_repr_hide_token():
     gateway = HttpxOktaGateway.from_settings(settings)
     assert TOKEN not in repr(settings)
     assert TOKEN not in repr(gateway)
+
+
+# --- Module 6: id formats and the remaining error branches ---------------------------------
+
+
+@pytest.mark.parametrize("bad_user", ["00u-demo-alice", "sim-user-alice", "0oa1expense000000000"])
+async def test_invalid_ids_fail_clearly_without_calling_okta(gateway, okta, bad_user):
+    route = okta.route().respond(200)
+
+    result = await gateway.assign_user_to_app(bad_user, APP)
+    assert not result.success and not result.retryable
+    assert result.detail.startswith(f"{bad_user!r} is not an Okta user id")
+    result = await provision_access(gateway, bad_user, ResourceRef(ResourceType.GROUP, GROUP))
+    assert "is not an Okta user id" in result.detail
+    assert "did not respond" not in result.detail
+    with pytest.raises(OktaInvalidIdError):
+        await gateway.get_user(bad_user)
+    assert not route.called
+
+
+async def test_invalid_resource_ids_are_refused_for_every_call(gateway, okta):
+    route = okta.route().respond(200)
+    assert not (await gateway.add_user_to_group(USER, "00g-demo")).success
+    for call in (
+        gateway.get_app("0oa-demo"),
+        gateway.get_group(APP),
+        gateway.has_access(USER, ResourceRef(ResourceType.APP, GROUP)),
+        gateway.unassign_user_from_app(USER, "x"),
+        gateway.remove_user_from_group(USER, "x"),
+    ):
+        with pytest.raises(OktaInvalidIdError):
+            await call
+    assert not route.called
+
+
+async def test_foreign_pagination_link_gives_an_accurate_reason(gateway, okta):
+    # Before module 6 this read "Okta did not respond (timeout or network error)".
+    okta.get(f"/users/{USER}/groups").respond(
+        200, json=[], headers={"Link": '<https://evil.example.com/next>; rel="next"'}
+    )
+    result = await provision_access(gateway, USER, ResourceRef(ResourceType.GROUP, GROUP))
+    assert not result.success and not result.retryable
+    assert result.detail.startswith("Group membership check stopped: next link points elsewhere")
+
+
+async def test_pagination_stops_after_max_pages(gateway, okta):
+    next_url = f"{BASE}/users/{USER}/groups?after=again"
+    okta.get(f"/users/{USER}/groups").respond(
+        200, json=[{"id": "00gOther"}], headers={"Link": f'<{next_url}>; rel="next"'}
+    )
+    with pytest.raises(OktaError, match="too many pages"):
+        await gateway.has_access(USER, ResourceRef(ResourceType.GROUP, GROUP))
+
+
+async def test_network_errors_are_retried_then_fail_retryable(gateway, okta, sleeper):
+    okta.post(f"/apps/{APP}/users").mock(side_effect=httpx.ConnectError("refused"))
+    result = await gateway.assign_user_to_app(USER, APP)
+    assert not result.success and result.retryable
+    assert result.detail.startswith("Okta did not respond")
+    assert "ConnectError" in result.detail
+    assert sleeper.waits == [1.0, 2.0]
+
+
+async def test_app_access_check_error_becomes_a_failed_result(gateway, okta):
+    okta.get(f"/apps/{APP}/users/{USER}").mock(
+        return_value=okta_error(403, "E0000006", "You do not have permission")
+    )
+    result = await provision_access(gateway, USER, ResourceRef(ResourceType.APP, APP))
+    assert not result.success
+    assert result.okta_error_code == "E0000006"
+
+
+async def test_error_without_okta_body_is_described_by_status(gateway, okta):
+    okta.post(f"/apps/{APP}/users").respond(400, html="<html>Bad Request</html>")
+    result = await gateway.assign_user_to_app(USER, APP)
+    assert result.detail == "Okta returned HTTP 400"
+    okta.post(f"/apps/{APP}/users").respond(400, json=["not", "an", "object"])
+    assert (await gateway.assign_user_to_app(USER, APP)).okta_error_code is None
+
+
+async def test_token_check_and_missing_objects(gateway, okta):
+    okta.get("/users/me").respond(200, json=USER_JSON)
+    assert (await gateway.get_current_admin()).login == "alice@example.com"
+    okta.get(f"/apps/{APP}").respond(404, json={"errorCode": "E0000007"})
+    okta.get(f"/groups/{GROUP}").respond(404, json={"errorCode": "E0000007"})
+    assert await gateway.get_app(APP) is None
+    assert await gateway.get_group(GROUP) is None
+    okta.get("/users/me").respond(404)
+    with pytest.raises(OktaError, match="Token check failed"):
+        await gateway.get_current_admin()

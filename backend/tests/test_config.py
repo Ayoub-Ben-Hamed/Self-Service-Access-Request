@@ -1,6 +1,6 @@
 import pytest
 
-from app.config import MissingConfigError, Settings
+from app.config import ConfigError, MissingConfigError, Settings, load_settings
 
 OKTA_VARS = ("OKTA_DOMAIN", "OKTA_API_TOKEN", "APPROVER_EMAIL", "DATABASE_URL")
 
@@ -21,10 +21,16 @@ def test_data_layer_settings_work_without_okta_variables():
     assert settings.okta_domain is None
 
 
-def test_require_okta_names_the_missing_variables(monkeypatch):
-    monkeypatch.setenv("OKTA_DOMAIN", "dev-1.okta.com")
-    with pytest.raises(MissingConfigError, match=r"OKTA_API_TOKEN\. Set them in \.env"):
+def test_require_okta_names_the_missing_variables():
+    with pytest.raises(MissingConfigError, match=r"OKTA_DOMAIN, OKTA_API_TOKEN\. Set them in"):
         make_settings().require_okta()
+
+
+def test_partial_okta_config_fails_at_load_naming_the_missing_variable(monkeypatch):
+    # Since module 6 this is caught when the settings load, not at the first Okta call.
+    monkeypatch.setenv("OKTA_DOMAIN", "dev-1.okta.com")
+    with pytest.raises(ConfigError, match="OKTA_API_TOKEN is missing"):
+        load_settings(_env_file=None)
 
 
 def test_empty_values_count_as_unset(monkeypatch):
